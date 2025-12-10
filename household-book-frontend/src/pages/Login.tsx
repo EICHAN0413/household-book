@@ -6,7 +6,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, logout, isAuthenticated } = useAuth(); 
   const [searchParams] = useSearchParams();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -18,13 +18,16 @@ const Login: React.FC = () => {
     const errParam = searchParams.get('error');
 
     if (verified === 'true') {
+      if (isAuthenticated) {
+        logout(); 
+      }
       setSuccessMsg('メール認証が完了しました。ログインしてください。');
     } else if (errParam === 'expired') {
       setError('認証リンクの有効期限が切れています。再度登録を行ってください。');
     } else if (errParam === 'invalid_token') {
       setError('無効な認証リンクです。');
     }
-  }, [searchParams]);
+  }, [searchParams, isAuthenticated, logout]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
