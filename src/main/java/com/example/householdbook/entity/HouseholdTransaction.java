@@ -6,14 +6,18 @@ import java.util.Objects;
 import org.hibernate.Hibernate;
 
 import com.example.householdbook.type.TransactionType;
+import com.fasterxml.jackson.annotation.JsonIgnore; // 追加
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -26,7 +30,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 @Entity
-@Table(name = "household_transaction") // テーブル名も実態に合わせて変更推奨
+@Table(name = "household_transaction")
 @Getter
 @Setter
 @ToString
@@ -58,9 +62,15 @@ public class HouseholdTransaction {
 	private String amount;
 
 	@NotNull(message = "収支種別は必須です")
-	@Enumerated(EnumType.STRING) // DBには文字列として保存 ("INCOME", "household_transaction")
+	@Enumerated(EnumType.STRING)
 	@Column(name = "type", nullable = false, length = 10)
 	private TransactionType type;
+
+	@ManyToOne(fetch = FetchType.LAZY)
+	@JoinColumn(name = "user_id", nullable = false)
+	@JsonIgnore
+	@ToString.Exclude
+	private User user;
 
 	/**
 	 * コンストラクタ（全フィールド用）

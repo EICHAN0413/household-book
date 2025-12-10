@@ -9,11 +9,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import AddIcon from '@mui/icons-material/Add';
 import { useNavigate } from 'react-router-dom';
-import { transactionApi } from '../services/api';
-import type { HouseholdTransaction } from '../types';
-
-// カテゴリ一覧
-const CATEGORIES = ['食費', '交通費', '光熱費', '通信費', '交際費', '趣味・娯楽', '給与', 'その他収入', 'その他支出'];
+import { transactionApi, categoryApi } from '../services/api';
+import type { HouseholdTransaction, Category } from '../types';
 
 type Order = 'asc' | 'desc';
 
@@ -25,6 +22,7 @@ const TransactionList: React.FC = () => {
 	const [error, setError] = useState<string | null>(null);
 	const [openDeleteDialog, setOpenDeleteDialog] = useState<boolean>(false);
 	const [selectedId, setSelectedId] = useState<number | null>(null);
+	const [categories, setCategories] = useState<Category[]>([]);
 
 	// フィルタ機能
 	const [searchTerm, setSearchTerm] = useState<string>('');
@@ -43,22 +41,62 @@ const TransactionList: React.FC = () => {
 	const [rowsPerPage, setRowsPerPage] = useState(20);
 
 	useEffect(() => {
-		fetchTransactions();
-	}, []);
+		const initFetch = async () => {
+			try {
+			  setLoading(true);
+			  // Promise.allで家計簿データとカテゴリ一覧を同時に取得
+			  const [transData, catData] = await Promise.all([
+				transactionApi.getAll(),
+				categoryApi.getAll()
+			  ]);
+			  setTransactions(transData);
+			  const sortedCategories = catData.sort((a, b) => {
+				// 'その他' を判定するためのキーワード
+				const target = 'その他';
+	  
+				// a が 'その他' なら後ろへ (正の数を返す)
+				if (a.name === target) return 1;
+				
+				// b が 'その他' なら後ろへ (負の数を返す)
+				if (b.name === target) return -1;
+	  
+				// それ以外は元の並び順（ID順や名前順）を維持
+				return 0;
+			  });
+	  
+			  setCategories(sortedCategories);
+			  setError(null);
+			} catch (err) {
+			  console.error(err);
+			  setError('データの取得に失敗しました。');
+			} finally {
+			  setLoading(false);
+			}
+		  };
+		  initFetch();
+		}, []);
+	
+		const refreshTransactions = async () => {
+			try {
+			  const data = await transactionApi.getAll();
+			  setTransactions(data);
+			} catch (err) {
+			  console.error(err);
+			}
+		 };
 
-	const fetchTransactions = async () => {
-		try {
-			setLoading(true);
-			const data = await transactionApi.getAll();
-			setTransactions(data);
-			setError(null);
-		} catch (err) {
+	const handleConfirmDelete = async () => {
+		if (selectedId) {
+		  try {
+			await transactionApi.delete(selectedId);
+			await refreshTransactions(); // 再取得
+			handleCloseDeleteDialog();
+		  } catch (err) {
 			console.error(err);
-			setError('データの取得に失敗しました。');
-		} finally {
-			setLoading(false);
+			setError('データの削除に失敗しました。');
+		  }
 		}
-	};
+	  };
 
 	const handleDeleteClick = (id: number) => {
 		setSelectedId(id);
@@ -68,19 +106,6 @@ const TransactionList: React.FC = () => {
 	const handleCloseDeleteDialog = () => {
 		setOpenDeleteDialog(false);
 		setSelectedId(null);
-	};
-
-	const handleConfirmDelete = async () => {
-		if (selectedId) {
-			try {
-				await transactionApi.delete(selectedId);
-				fetchTransactions();
-				handleCloseDeleteDialog();
-			} catch (err) {
-				console.error(err);
-				setError('データの削除に失敗しました。');
-			}
-		}
 	};
 
 	const handleRequestSort = (property: keyof HouseholdTransaction) => {
@@ -160,20 +185,21 @@ const TransactionList: React.FC = () => {
 			</Box>
 
 			<Paper sx={{ mb: 2, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-				<Tabs
-					value={selectedCategory}
-					onChange={handleCategoryChange}
-					variant="scrollable"
-					scrollButtons="auto"
-					textColor="primary"
-					indicatorColor="primary"
-					aria-label="category tabs"
-				>
-					<Tab label="すべて" value="ALL" />
-					{CATEGORIES.map((cat) => (
-						<Tab key={cat} label={cat} value={cat} />
-					))}
-				</Tabs>
+			<Tabs
+          value={selectedCategory}
+          onChange={handleCategoryChange}
+          variant="scrollable"
+          scrollButtons="auto"
+          textColor="primary"
+          indicatorColor="primary"
+        >
+
+          <Tab label="すべて" value="ALL" />
+          
+          {categories.map((cat) => (
+            <Tab key={cat.id} label={cat.name} value={cat.name} />
+          ))}
+        </Tabs>
 			</Paper>
 
 			{/* フィルタエリア */}

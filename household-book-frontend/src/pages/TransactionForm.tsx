@@ -6,10 +6,8 @@ import {
 import axios from 'axios';
 import type { SelectChangeEvent } from '@mui/material/Select';
 import { useNavigate, useParams } from 'react-router-dom';
-import { transactionApi } from '../services/api';
-import type { TransactionFormData } from '../types';
-
-const defaultCategories = ['食費', '交通費', '光熱費', '通信費', '交際費', '趣味・娯楽', '給与', 'その他収入', 'その他支出'];
+import { transactionApi, categoryApi } from '../services/api';
+import type { TransactionFormData, Category } from '../types';
 
 const TransactionForm: React.FC = () => {
 	const navigate = useNavigate();
@@ -23,8 +21,21 @@ const TransactionForm: React.FC = () => {
 		amount: '',
 		type: 'EXPENSE',
 	});
+	const [categories, setCategories] = useState<Category[]>([]);
 	const [error, setError] = useState<string | null>(null);
 	const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+	useEffect(() => {
+		const fetchCategories = async () => {
+		  try {
+			const data = await categoryApi.getAll();
+			setCategories(data);
+		  } catch (err) {
+			console.error('Failed to fetch categories');
+		  }
+		};
+		fetchCategories();
+	  }, []); // 初回のみ実行
 
 	useEffect(() => {
 		const loadData = async (transactionId: number) => {
@@ -154,13 +165,15 @@ const TransactionForm: React.FC = () => {
 							label="カテゴリ"
 							onChange={handleSelectChange}
 						>
-							{defaultCategories.map((cat) => (
-								<MenuItem key={cat} value={cat}>{cat}</MenuItem>
-							))}
-						</Select>
-						{validationErrors.category && <Typography color="error" variant="caption" sx={{ ml: 2 }}>{validationErrors.category}</Typography>}
-					</FormControl>
-
+							{categories.map((cat) => (
+                <MenuItem key={cat.id} value={cat.name}>{cat.name}</MenuItem>
+              ))}
+              
+              {/* カテゴリがない場合のフォールバック */}
+              {categories.length === 0 && <MenuItem disabled>カテゴリがありません</MenuItem>}
+            </Select>
+            {validationErrors.category && <Typography color="error" variant="caption" sx={{ ml: 2 }}>{validationErrors.category}</Typography>}
+          </FormControl>
 					<TextField
 						margin="normal"
 						required
